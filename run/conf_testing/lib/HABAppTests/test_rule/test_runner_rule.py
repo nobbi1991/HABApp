@@ -1,5 +1,6 @@
 import asyncio
 import logging
+import sys
 from time import monotonic
 from typing import Final
 
@@ -15,7 +16,7 @@ from HABAppTests.test_rule.test_case import TestResult, TestResultStatus
 
 from .report import write_reports
 from .test_rule import TestBaseRule, TestRuleStatus
-import sys
+
 
 log = logging.getLogger('HABApp.Tests')
 

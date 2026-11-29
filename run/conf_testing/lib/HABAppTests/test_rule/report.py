@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 
 from HABAppTests.test_rule.test_result import TestResultStatus
 
+
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
