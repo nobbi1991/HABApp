@@ -18,6 +18,7 @@ ignore = [
     "T20",      # https://docs.astral.sh/ruff/rules/#flake8-print-t20
     "DTZ",      # https://docs.astral.sh/ruff/rules/#flake8-datetimez-dtz
     "SLF",      # https://docs.astral.sh/ruff/rules/#flake8-self-slf
+    "CPY",      # https://docs.astral.sh/ruff/rules/#flake8-copyright-cpy
 
     "RET501",   # https://docs.astral.sh/ruff/rules/unnecessary-return-none/#unnecessary-return-none-ret501
     "TRY400",   # https://docs.astral.sh/ruff/rules/error-instead-of-exception/
@@ -87,8 +88,6 @@ lines-after-imports = 2     # https://docs.astral.sh/ruff/settings/#lint_isort_l
     "PTH118",   # `os.path.join()` should be replaced by `Path` with `/` operator
     "PTH100",   # `os.path.abspath()` should be replaced by `Path.resolve()`
 ]
-
-"setup.py" = ["PTH123"]
 
 "run/**" = ["INP001"]
 

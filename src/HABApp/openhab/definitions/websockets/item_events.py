@@ -1,9 +1,18 @@
 from __future__ import annotations
 
-from typing import Annotated, Literal, Self, override
+from collections.abc import Sequence
+from typing import Annotated, Final, Literal, Self, override
 
-from pydantic import Field, Json
+from pydantic import ConfigDict, Field, Json
 
+from HABApp.openhab.definitions.websockets.base import SERIALIZE_TO_JSON_STR, BaseEvent, BaseModel, BaseOutEvent
+from HABApp.openhab.definitions.websockets.item_value_types import (
+    OPENHAB_VALUE_TYPE_ADAPTER,
+    OpenHabEventValueLastChangeType,
+    OpenHabEventValueLastUpdateType,
+    OpenHabTimeSeriesEntryType,
+    OpenHabValueType,
+)
 from HABApp.openhab.events.item_events import GroupStateChangedEvent as TargetGroupStateChangedEvent
 from HABApp.openhab.events.item_events import GroupStateUpdatedEvent as TargetGroupStateUpdatedEvent
 from HABApp.openhab.events.item_events import ItemAddedEvent as TargetItemAddedEvent
@@ -14,21 +23,6 @@ from HABApp.openhab.events.item_events import ItemStateEvent as TargetItemStateE
 from HABApp.openhab.events.item_events import ItemStatePredictedEvent as TargetItemStatePredictedEvent
 from HABApp.openhab.events.item_events import ItemStateUpdatedEvent as TargetItemStateUpdatedEvent
 from HABApp.openhab.events.item_events import ItemUpdatedEvent as TargetItemUpdatedEvent
-
-from .base import SERIALIZE_TO_JSON_STR, BaseEvent, BaseModel, BaseOutEvent
-from .item_value_types import (
-    OPENHAB_EVENT_VALUE_LAST_CHANGE_TYPE_ADAPTER,
-    OPENHAB_VALUE_TYPE_ADAPTER,
-    OpenHabEventValueLastUpdateType,
-    OpenHabValueType,
-)
-
-
-class ValueChangedPayload(BaseModel):
-    type: str
-    value: str
-    old_type: str = Field(alias='oldType')
-    old_value: str = Field(alias='oldValue')
 
 
 class ItemStateEvent(BaseEvent):
@@ -59,15 +53,13 @@ class ItemStateUpdatedEvent(BaseEvent):
 
 class ItemStateChangedEvent(BaseEvent):
     type: Literal['ItemStateChangedEvent']
-    payload: Json[dict[str, str]]
+    payload: Json[OpenHabEventValueLastChangeType]
 
     @override
     def to_event(self) -> TargetItemStateChangedEvent:
-        payload = self.payload
-        old = OPENHAB_VALUE_TYPE_ADAPTER.validate_python(
-            {'type': payload.pop('oldType'), 'value': payload.pop('oldValue')}
-        )
-        new = OPENHAB_EVENT_VALUE_LAST_CHANGE_TYPE_ADAPTER.validate_python(payload)
+        new: Final = self.payload
+        extra: Final = new.model_extra
+        old: Final = OPENHAB_VALUE_TYPE_ADAPTER.validate_python({'type': extra['oldType'], 'value': extra['oldValue']})
         return TargetItemStateChangedEvent(
             name=self.topic[14:-13],
             value=new.get_value(),
@@ -124,14 +116,16 @@ class GroupStateUpdatedEvent(BaseEvent):
 
 class GroupStateChangedEvent(BaseEvent):
     type: Literal['GroupItemStateChangedEvent']
-    payload: Json[ValueChangedPayload]
+    payload: Json[OpenHabValueType]
 
     @override
     def to_event(self) -> TargetGroupStateChangedEvent:
-        parts = self.topic.split('/')
-        payload = self.payload
-        new = (ta := OPENHAB_VALUE_TYPE_ADAPTER).validate_python({'type': payload.type, 'value': payload.value})
-        old = ta.validate_python({'type': payload.old_type, 'value': payload.old_value})
+        parts: Final = self.topic.split('/')
+        new: Final = self.payload
+        extra: Final = new.model_extra
+        old: Final = OPENHAB_VALUE_TYPE_ADAPTER.validate_python(
+            {'type': extra['oldType'], 'value': extra['oldValue']}
+        )
         return TargetGroupStateChangedEvent(
             name=parts[2], item=parts[3],
             value=new.get_value(),
@@ -152,7 +146,7 @@ class ItemDtoModel(BaseModel):
 # https://github.com/openhab/openhab-core/blob/main/bundles/org.openhab.core/src/main/java/org/openhab/core/items/dto/GroupFunctionDTO.java
 class GroupFunctionDTOModel(BaseModel):
     name: str
-    params: tuple[str, ...]
+    params: tuple[str, ...] | None = None
 
 
 # https://github.com/openhab/openhab-core/blob/main/bundles/org.openhab.core/src/main/java/org/openhab/core/items/dto/GroupItemDTO.java
@@ -224,4 +218,29 @@ class ItemCommandSendEvent(BaseOutEvent):
         src = 'HABApp' if source is None else f'HABApp.{source:s}'
         return cls(
             type='ItemCommandEvent', topic=f'openhab/items/{name:s}/command', payload=payload, source=src
+        )
+
+
+type TimeSeriesPolicyStr = Literal['ADD', 'REPLACE']
+
+
+class ItemTimeSeriesPayloadModel(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    time_series: tuple[OpenHabTimeSeriesEntryType, ...] = Field(alias='timeSeries')
+    policy: TimeSeriesPolicyStr = 'ADD'
+
+
+class ItemTimeSeriesSendEvent(BaseOutEvent):
+    type: Literal['ItemTimeSeriesEvent'] = 'ItemTimeSeriesEvent'
+    topic: str
+    payload: Annotated[ItemTimeSeriesPayloadModel, SERIALIZE_TO_JSON_STR]
+
+    @classmethod
+    def create(cls, name: str, time_series: Sequence[OpenHabTimeSeriesEntryType], *,
+               policy: TimeSeriesPolicyStr = 'ADD', source: str | None = None) -> Self:
+        src = 'HABApp' if source is None else f'HABApp.{source:s}'
+        payload = ItemTimeSeriesPayloadModel(time_series=tuple(time_series), policy=policy)
+        return cls(
+            type='ItemTimeSeriesEvent', topic=f'openhab/items/{name:s}/timeseries', payload=payload, source=src
         )

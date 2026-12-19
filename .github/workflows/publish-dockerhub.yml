@@ -12,9 +12,18 @@ jobs:
     environment: dockerhub
 
     steps:
+      # Do not pin "ref: master" here: for a "release" event github.ref already points at the
+      # released tag's commit. Pinning to master would build+tag whatever master currently is,
+      # which can drift from the tagged commit (e.g. if master moves on before this job runs)
+      # and makes the docker tag mismatch the __version__ baked into the image.
+      #
+      # fetch-depth: 0 fetches full history/tags, which setuptools_scm needs during the
+      # image build to compute __version__ (see pyproject.toml) - this is also what keeps
+      # repeated "push to master" builds from all reporting the same version.
       - uses: actions/checkout@v7
         with:
-          ref: master
+          fetch-depth: 0
+          fetch-tags: true
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v4
@@ -37,6 +46,11 @@ jobs:
         id: docker_build_release
         uses: docker/build-push-action@v7
         with:
+          # By default this action builds from its own Git context (a fresh BuildKit clone
+          # of the repo/ref that strips the .git directory), ignoring the actions/checkout
+          # step above entirely. setuptools_scm needs the .git history/tags to compute
+          # __version__, so point the build at the already-checked-out workspace instead.
+          context: .
           push: true
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           tags: |
@@ -48,6 +62,7 @@ jobs:
         id: docker_build_latest
         uses: docker/build-push-action@v7
         with:
+          context: .
           push: true
           platforms: linux/amd64,linux/arm64,linux/arm/v7
           tags: |
