@@ -130,14 +130,23 @@ class TestInMemory(TestPersistenceBase):
             }
             item.oh_post_time_series(target_values, policy='REPLACE')
 
-            persistence_values = self.get_persistence_data(now.to_stdlib(), now.add(seconds=5).to_stdlib())
+            # The time series is sent through the websocket and processed asynchronously by openHAB,
+            # so the values are not available in the persistence immediately -> retry
+            # only look at the future values, the current state (0) is persisted as well
+            first_target = min(target_values)
+            start = monotonic()
+            while True:
+                persistence_values = self.get_persistence_data(now.to_stdlib(), now.add(seconds=5).to_stdlib())
 
-            now = Instant.now()
-            received_values = {}
-            for ts, value in persistence_values.data.items():
-                instant = Instant.from_timestamp(ts).round('millisecond')
-                if instant > now:
-                    received_values[instant] = value
+                received_values = {}
+                for ts, value in persistence_values.data.items():
+                    instant = Instant.from_timestamp(ts).round('millisecond')
+                    if instant >= first_target:
+                        received_values[instant] = value
+
+                if received_values == target_values or monotonic() - start > 5:
+                    break
+                sleep(0.2)
 
             assert received_values == target_values
 
