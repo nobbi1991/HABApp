@@ -128,7 +128,7 @@ class TestInMemory(TestPersistenceBase):
             target_values = {
                 now.add(milliseconds=i * 500).round('millisecond'): i for i in range(1, 5)
             }
-            item.oh_post_time_series(target_values, policy='REPLACE')
+            item.oh_post_time_series(tuple(target_values.items()), policy='REPLACE')
 
             persistence_values = self.get_persistence_data(now.to_stdlib(), now.add(seconds=5).to_stdlib())
 
@@ -163,7 +163,7 @@ class TestInMemory(TestPersistenceBase):
             target_values = {
                 now.add(milliseconds=i * 500).round('millisecond'): i for i in range(1, 5)
             }
-            item.oh_post_time_series(target_values, policy='REPLACE')
+            item.oh_post_time_series(tuple(target_values.items()), policy='REPLACE')
 
             persistence_values = self.get_persistence_data(now.to_stdlib(), now.add(seconds=5).to_stdlib())
 
@@ -191,7 +191,7 @@ class TestInMemory(TestPersistenceBase):
             target_values = {
                 now.add(milliseconds=i * 500).round('millisecond'): i for i in range(1, 5)
             }
-            item.oh_post_time_series(target_values, policy='REPLACE')
+            item.oh_post_time_series(tuple(target_values.items()), policy='REPLACE')
 
             persistence_values = self.get_persistence_data(now.to_stdlib(), now.add(seconds=5).to_stdlib())
 
